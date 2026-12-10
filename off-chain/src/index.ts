@@ -1,9 +1,17 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
+// VestFlow off-chain entry point.
 //
-//   import { GiftCardContract, getGiftCardValidators } from "vestflow-off-chain";
-//
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables) live behind the "vestflow-off-chain/node"
-// subpath so they never reach a browser bundle.
-export * from "./contract.js";
+// VestFlow composes ContractsLibrary primitives (linear_vesting first;
+// smart_wallet + settings for the treasury) through the pinned
+// @contracts-library/meshjs@0.1.0 builders on @meshsdk/core@1.9.1.
+// The cardano-init gift-card example bindings were replaced by this module
+// (the on-chain Aiken example remains in ../on-chain as the scaffold's
+// worked example; VestFlow's judged logic is the ContractsLibrary
+// composition in this package).
+export * from "./devnet.js";
+
+/** Minimal CIP-57 blueprint shape carried by blueprint.generated.ts. */
+export interface Blueprint {
+  preamble: Record<string, unknown>;
+  validators: Array<Record<string, unknown>>;
+  definitions?: Record<string, unknown>;
+}
