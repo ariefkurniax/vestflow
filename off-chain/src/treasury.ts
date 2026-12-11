@@ -135,6 +135,9 @@ export async function setupTreasury(
     changeAddress: admin.address,
     collateralUtxo: await collateralOf(admin),
     applyAuth: { kind: "key", hash: admin.keyHash },
+    // A 3-member wallet config datum pushes the settings output's
+    // min-UTxO above the builder default (1.5 ADA); fund it with 3 ADA.
+    minUtxoLovelace: 3_000_000n,
   });
   txs.settingsLaunch = await admin.wallet.submitTx(
     await admin.wallet.signTx(launchTx, true),

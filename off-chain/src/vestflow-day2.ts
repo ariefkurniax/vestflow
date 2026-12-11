@@ -207,9 +207,11 @@ async function main() {
     }),
   );
 
-  // 6) Over-limit treasury spend (400 >= 150 bound) -> rejected.
+  // 6) Over-limit treasury spend (200 >= 150 bound) -> rejected by the
+  // delegated spending-limit script at evaluation. 200 ADA leaves a
+  // valid continuation, so the rejection is the script's, not ours.
   rejections.overLimitSpend = await expectRejected("over-limit treasury spend", () =>
-    treasurySpend(provider, treasury, [locker, memberB], locker.address, 400n * ADA),
+    treasurySpend(provider, treasury, [locker, memberB], locker.address, 200n * ADA),
   );
 
   // 7) Under-threshold spend (1 of 3 signatures) -> rejected on-chain.

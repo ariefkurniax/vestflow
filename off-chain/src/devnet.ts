@@ -147,10 +147,18 @@ async function ogmiosEvaluate(
     vote: "VOTE",
     propose: "PROPOSE",
   };
+  // Pad the evaluated budgets: the builder finalises fee/change after
+  // evaluation, so the submitted TxInfo can differ slightly from the
+  // evaluated one (observed: a milestone reclaim overspent cpu by 71k,
+  // then mem by 513, at submit). +30% keeps every script comfortably
+  // in budget; the fee cost is a fraction of an ADA on devnet.
   return data.result.map((r) => ({
     tag: tagMap[r.validator.purpose] ?? r.validator.purpose.toUpperCase(),
     index: r.validator.index,
-    budget: { mem: r.budget.memory, steps: r.budget.cpu },
+    budget: {
+      mem: Math.ceil(r.budget.memory * 1.3) + 5_000,
+      steps: Math.ceil(r.budget.cpu * 1.3) + 500_000,
+    },
   }));
 }
 
@@ -318,44 +326,56 @@ async function fundFromGenesis(address: string, adaTopups: number[]): Promise<vo
     "--payment-verification-key-file", vkey,
     "--testnet-magic", "42",
   ]);
-  const utxos = JSON.parse(
+  // The ledger query does not see mempool spends, so back-to-back
+  // funding calls can pick the same genesis UTxO. Rebuild from a fresh
+  // query whenever the submit reports the input as spent.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const utxos = JSON.parse(
+      run([
+        "latest", "query", "utxo",
+        "--address", genesisAddr,
+        "--testnet-magic", "42",
+        "--socket-path", socket,
+        "--output-json",
+      ]),
+    ) as Record<string, { value: { lovelace: number } }>;
+    const [txIn] = Object.entries(utxos).sort(
+      (a, b) => b[1].value.lovelace - a[1].value.lovelace,
+    )[0];
+    const txOuts = adaTopups.flatMap((ada) => [
+      "--tx-out",
+      `${address}+${ada * 1_000_000}`,
+    ]);
     run([
-      "latest", "query", "utxo",
-      "--address", genesisAddr,
+      "latest", "transaction", "build",
       "--testnet-magic", "42",
       "--socket-path", socket,
-      "--output-json",
-    ]),
-  ) as Record<string, { value: { lovelace: number } }>;
-  const [txIn] = Object.entries(utxos).sort(
-    (a, b) => b[1].value.lovelace - a[1].value.lovelace,
-  )[0];
-  const txOuts = adaTopups.flatMap((ada) => [
-    "--tx-out",
-    `${address}+${ada * 1_000_000}`,
-  ]);
-  run([
-    "latest", "transaction", "build",
-    "--testnet-magic", "42",
-    "--socket-path", socket,
-    "--tx-in", txIn,
-    ...txOuts,
-    "--change-address", genesisAddr,
-    "--out-file", "/tmp/vestflow-fund.tx",
-  ]);
-  run([
-    "latest", "transaction", "sign",
-    "--tx-body-file", "/tmp/vestflow-fund.tx",
-    "--signing-key-file", skey,
-    "--testnet-magic", "42",
-    "--out-file", "/tmp/vestflow-fund.signed",
-  ]);
-  run([
-    "latest", "transaction", "submit",
-    "--tx-file", "/tmp/vestflow-fund.signed",
-    "--testnet-magic", "42",
-    "--socket-path", socket,
-  ]);
+      "--tx-in", txIn,
+      ...txOuts,
+      "--change-address", genesisAddr,
+      "--out-file", "/tmp/vestflow-fund.tx",
+    ]);
+    run([
+      "latest", "transaction", "sign",
+      "--tx-body-file", "/tmp/vestflow-fund.tx",
+      "--signing-key-file", skey,
+      "--testnet-magic", "42",
+      "--out-file", "/tmp/vestflow-fund.signed",
+    ]);
+    try {
+      run([
+        "latest", "transaction", "submit",
+        "--tx-file", "/tmp/vestflow-fund.signed",
+        "--testnet-magic", "42",
+        "--socket-path", socket,
+      ]);
+      return;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (!message.includes("All inputs are spent") || attempt === 7) throw err;
+      await sleep(2000);
+    }
+  }
 }
 
 export async function fundedAccount(

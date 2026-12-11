@@ -1,0 +1,32 @@
+# Web component (Vite + React + MeshJS) — VestFlow frontend
+# Part of vestflow
+#
+# Reads chain state through the same seams as the off-chain component:
+# the local Yaci devnet (Vite proxies /yaci + /ogmios) or preprod
+# (VITE_NETWORK=preprod, see .env.example). Runtime state comes from
+# public/deployments.json + public/demo-wallets.json, written by the
+# day-2 e2e (`just -f ../off-chain/Justfile demo-day2`), and the
+# milestone validator bytes from public/plutus.json (copied from
+# ../blueprint/plutus.json by `dev`/`build` below).
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+_blueprint:
+    @mkdir -p public
+    @if [ -f ../blueprint/plutus.json ]; then cp -f ../blueprint/plutus.json public/plutus.json; fi
+
+# Production build (typecheck + bundle) into dist/.
+build: _install _blueprint
+    @npm run --silent build
+
+# Typecheck only (terminating; part of the root `just test` aggregate).
+test: _install _blueprint
+    @npm run --silent test
+
+# Dev server on http://localhost:5173 (proxies the local devnet).
+dev: _install _blueprint
+    npm run dev
+
+clean:
+    @rm -rf node_modules dist
