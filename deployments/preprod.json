@@ -1,0 +1,61 @@
+{
+  "network": "preprod",
+  "networkId": 0,
+  "generatedAt": "2026-12-11T07:50:49.828Z",
+  "provider": "koios",
+  "faucetTx": "ce3f47723ca1e6dbd566d9eb383e0ff8cc03ff2652a5330959c42fbdf7c72bd2",
+  "scriptAddresses": {
+    "linearVesting": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
+    "milestoneEscrow": "addr_test1wrk6mdzukde2uuqs39qe5hq4x2aplmhftanrqs8733nvavsma7ma7",
+    "settings": "addr_test1wpeqrw5m2mjkkda9guaftsuz5secvfmru0h69cku5szp94ge6ug09",
+    "smartWallet": "addr_test1wr5pkwztqagpsjmmayssclgcpmfp0gz625kaaq6sj2thnhcmsj5a8"
+  },
+  "policyIds": {
+    "linearVestingScriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "milestoneEscrowScriptHash": "edadb45cb372ae701089419a5c1532ba1feee95f663040fe8c66ceb2",
+    "settings": "7201ba9b56e56b37a5473a95c382a433862763e3efa2e2dca40412d5",
+    "smartWallet": "e81b384b0750184b7be9210c7d180ed217a05a552dde8350929779df",
+    "spendingLimitScriptHash": "2784b48469b2f089937542d4a8dcf5ea9cd392e8b3eb81376422ff53"
+  },
+  "walletTokenName": "56455354464c4f57",
+  "settingsTokenName": "73657474696e6773",
+  "treasury": {
+    "threshold": 2,
+    "members": [
+      "6384c2e4c7bd8bc8aa9930b17874cff75e360073b2b74fbe9df9e370",
+      "9c1e396e9b6ef8b7df818f943c7e48bce8006168b3f139ad1284ad82",
+      "53c866fe79894d1473f903bfe131edcded6b648640c0472c7bfd4577"
+    ],
+    "admin": "6384c2e4c7bd8bc8aa9930b17874cff75e360073b2b74fbe9df9e370",
+    "limitBoundLovelace": "50000000"
+  },
+  "roles": {
+    "locker": "addr_test1qp3cfshyc77chj92nyctz7r5elm4udsqwwetwna7nhu7xuqjnrdrzp5s0qdcsljd3xdttpw6jv2ddxdmyfk3vg60sydsn7fvku",
+    "beneficiary": "addr_test1qqu5m82rnly0jd065cav6t0v42fmf06nfstsxmdfaeultxgwweyeqkvlyllptslspr4py7j7sx03pr2t99xq4wv027tql8juzg",
+    "memberB": "addr_test1qzwpuwtwndh03d7lsx8eg0r7fz7wsqrpdzelzwddz2z2mq3f3h3zh6e3cglq73q2ese57t7srzkvvhhnw4hcs3ka4k0slf7uez",
+    "memberC": "addr_test1qpfuseh70xy569rnlypmlcf3ahx766myseqvq3ev00752a6lkz0n2wca6h693z7yj6xehh5538tyf0lpqm96uvppy3wqdg5yca"
+  },
+  "txs": {
+    "fund_memberB": "75dab5a7f9e060ba8988816fc17d0e7fba541e45e55534752a4ca62a4a6d917c",
+    "fund_memberC": "c002162c76f3274d68cf2625d027c9b56eaed10cf71fedf2b0b9c063018587eb",
+    "fund_beneficiary": "e0a78af3e1a99e15ef847aa601aef90e4ee2a461f83a36b33705f04f34a7fb2e",
+    "settingsLaunch": "319a444d72996fe4578c5b9b0fc3bec4eca496f8985dcf3fa653858a500ba378",
+    "walletMint": "911c0dd20641140008f3f4763b61387227e2811ff5d8f41e9332264b4700e613",
+    "treasurySpend": "fbdfc9da53c27b2617b1b931ed5cff4505590ca676287fbdea7e318fd3b72169",
+    "vestingLock": "d7e8014650582a53fe09a1a55b0c06c759aaa401890b6449983699d3a0d7fc0c",
+    "milestoneLock": "323c76cb06a93e593c87259de0861159c054ba099af1f37caf4689316c1997a6",
+    "recoveryLock": "8f8cc170a8c126f116196a4b17c2df0b6c615f2719cb2b73845adb87b62f53db",
+    "reclaimEscrowLock": "e4cd936b82fcfd993e90ec409dea7d0b8414539011d2b530d4966eddcdca5e63",
+    "vestingPartialClaim": "90ddcd5ef41b01ca7b2ed8c3d2bbd8211af8da5f2cfd0e625f93788ab180073f",
+    "milestoneRelease": "2e9d1abcff0af173c26ce943e3dd2879c9a11308f87e46041e87eee8af542c95",
+    "vestingFullClaim": "abe6756725a090aa0f1a0a677a98fe25cd043b64f78a5321ab235cb4b625c04e",
+    "recoveryCancel": "b15e0ed7987ef3322ec9bd8b17ae69cdf18eb034e444ed503e85699b07af8a23",
+    "milestoneReclaim": "90091f1834412887af80814721aa1816a22125adb6986dff625867771beed77f",
+    "treasuryDeposit": "b7cedb29bfb687331175b775eafb8b8c0a8b6ef9cc32a743c41504daa14381e0"
+  },
+  "rejections": {
+    "earlyMilestoneRelease": "Evaluate redeemers failed (Ogmios 3010: script terminated with error) \u2014 milestone_escrow rejected release before unlock_time",
+    "overLimitSpend": "Evaluate redeemers failed (Ogmios 3010) \u2014 lovelace_spending_limit rejected 60 tADA outflow against 50 tADA bound"
+  },
+  "explorer": "https://preprod.cardanoscan.io/transaction/"
+}

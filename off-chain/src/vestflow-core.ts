@@ -123,11 +123,47 @@ export function milestoneReclaimRedeemer(): Data {
 
 type ConstrData = { alternative: number; fields: Data[] };
 
+/**
+ * Normalize Mesh's deserialized Plutus data. `deserializeDatum` yields
+ * `{ constructor, fields }` with `{ bytes }` / `{ int }` leaf wrappers
+ * (and `{ list }` for lists), while builder-side `Data` uses
+ * `{ alternative, fields }` with plain leaves — accept both.
+ */
 function asConstr(data: Data): ConstrData {
-  if (typeof data !== "object" || data === null || !("alternative" in data)) {
+  if (typeof data !== "object" || data === null) {
     throw new Error("expected a Plutus constructor datum");
   }
-  return data as ConstrData;
+  const d = data as unknown as Record<string, unknown>;
+  const rawAlt = d.alternative ?? d.constructor;
+  const alternative =
+    typeof rawAlt === "bigint" ? Number(rawAlt) : (rawAlt as number | undefined);
+  const fields = d.fields as Data[] | undefined;
+  if (typeof alternative !== "number" || !Array.isArray(fields)) {
+    throw new Error("expected a Plutus constructor datum");
+  }
+  return { alternative, fields };
+}
+
+function bytesOf(data: Data): string {
+  if (typeof data === "string") return data;
+  const d = data as unknown as Record<string, unknown>;
+  if (typeof d?.bytes === "string") return d.bytes;
+  throw new Error("expected Plutus bytes");
+}
+
+function intOf(data: Data): bigint {
+  if (typeof data === "bigint") return data;
+  if (typeof data === "number") return BigInt(data);
+  const d = data as unknown as Record<string, unknown>;
+  if (typeof d?.int === "bigint" || typeof d?.int === "number") return BigInt(d.int as number);
+  throw new Error("expected Plutus int");
+}
+
+function listOf(data: Data): Data[] {
+  if (Array.isArray(data)) return data as Data[];
+  const d = data as unknown as Record<string, unknown>;
+  if (Array.isArray(d?.list)) return d.list as Data[];
+  throw new Error("expected Plutus list");
 }
 
 /** Decode a milestone escrow inline datum (CBOR hex) from the indexer. */
@@ -138,16 +174,16 @@ export function decodeMilestoneDatum(cborHex: string): MilestoneDatum {
   }
   const [locker, beneficiary, unlockTime, reclaimTime] = c.fields;
   return {
-    locker: String(locker),
-    beneficiary: String(beneficiary),
-    unlockTime: Number(unlockTime),
-    reclaimTime: Number(reclaimTime),
+    locker: bytesOf(locker),
+    beneficiary: bytesOf(beneficiary),
+    unlockTime: Number(intOf(unlockTime)),
+    reclaimTime: Number(intOf(reclaimTime)),
   };
 }
 
 function credentialFromData(data: Data): VestingDatum["beneficiary"] {
   const c = asConstr(data);
-  const hash = String(c.fields[0]);
+  const hash = bytesOf(c.fields[0]);
   if (c.alternative === 0) return { kind: "key", hash };
   if (c.alternative === 1) return { kind: "script", hash };
   throw new Error(`unknown credential constructor ${c.alternative}`);
@@ -160,21 +196,20 @@ export function decodeVestingDatum(cborHex: string): VestingDatum {
     throw new Error("not a VestingDatum");
   }
   const [beneficiary, locker, vesting, startTime, endTime, recoveryTime] = c.fields;
-  if (!Array.isArray(vesting)) throw new Error("vesting bundle must be a list");
   return {
     beneficiary: credentialFromData(beneficiary),
     locker: credentialFromData(locker),
-    vesting: vesting.map((entry) => {
+    vesting: listOf(vesting).map((entry) => {
       const e = asConstr(entry);
       return {
-        policyId: String(e.fields[0]),
-        assetName: String(e.fields[1]),
-        total: BigInt(String(e.fields[2])),
+        policyId: bytesOf(e.fields[0]),
+        assetName: bytesOf(e.fields[1]),
+        total: intOf(e.fields[2]),
       };
     }),
-    startTime: Number(startTime),
-    endTime: Number(endTime),
-    recoveryTime: Number(recoveryTime),
+    startTime: Number(intOf(startTime)),
+    endTime: Number(intOf(endTime)),
+    recoveryTime: Number(intOf(recoveryTime)),
   };
 }
 

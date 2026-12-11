@@ -112,3 +112,17 @@ describe("firstSlotAtOrAfter", () => {
     expect(firstSlotAtOrAfter(1_060_001, cfg)).toBe(61);
   });
 });
+
+describe("datum decoding from indexer CBOR", () => {
+  it("decodes a real preprod milestone escrow datum", async () => {
+    const { decodeMilestoneDatum } = await import("./vestflow-core.js");
+    // Inline datum of the preprod reclaim escrow (lock tx e4cd936b…).
+    const hex =
+      "d8799f581c6384c2e4c7bd8bc8aa9930b17874cff75e360073b2b74fbe9df9e370581c394d9d439fc8f935faa63acd2decaa93b4bf534c17036da9ee79f5991b000001a26405c7301b000001a264088650ff";
+    const d = decodeMilestoneDatum(hex);
+    expect(d.locker).toBe("6384c2e4c7bd8bc8aa9930b17874cff75e360073b2b74fbe9df9e370");
+    expect(d.beneficiary).toBe("394d9d439fc8f935faa63acd2decaa93b4bf534c17036da9ee79f599");
+    expect(d.unlockTime).toBe(1796974430000);
+    expect(d.reclaimTime).toBe(1796974610000);
+  });
+});

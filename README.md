@@ -42,10 +42,16 @@ intend credentials to plug together.
 
 | Contract | Builders used | Where |
 |---|---|---|
-| `linear_vesting` | `buildLockTx`, `buildClaimTx`, `buildCancelTx`, `vestedQuantity`, `requiredRemainder`, `vestingScriptAddress` | `off-chain/src/vestflow-demo.ts` |
-| `settings` | `buildLaunchTx` (2-of-3 wallet config) | treasury flow (12 Dec) |
-| `smart_wallet` | `buildWalletMintTx`, `buildWalletDepositTx`, `buildWalletSpendTx` + `lovelaceSpendingLimitScript` | treasury flow (12 Dec) |
-| `event_triggered_assets` | Tier-1 milestone = locker-gated second vesting lock; CIP-113 bond is stretch | milestone flow (11–12 Dec) |
+| `linear_vesting` | `buildLockTx`, `buildClaimTx`, `buildCancelTx`, `vestedQuantity`, `requiredRemainder`, `vestingScriptAddress` | `off-chain/src/vestflow-demo.ts`, `vestflow-day2.ts`, `web/src/chain.ts` |
+| `settings` | `buildLaunchTx` (2-of-3 wallet config) | `off-chain/src/treasury.ts` |
+| `smart_wallet` | `buildWalletMintTx`, `buildWalletDepositTx`, `buildWalletSpendTx` + `lovelaceSpendingLimitScript` | `off-chain/src/treasury.ts`, `web/src/chain.ts` |
+| `milestone_escrow` (**VestFlow's own validator**) | Aiken spend validator + Mesh bindings from the CIP-57 blueprint | `on-chain/validators/milestone_escrow.ak`, `off-chain/src/milestone-escrow.ts`, `spec/milestone-escrow.md` |
+
+Milestone bonuses are pre-funded into VestFlow's own `milestone_escrow`
+validator: the beneficiary is paid in full only when the locker attests
+(signs) a release at or after `unlock_time`; the locker reclaims after
+`reclaim_time`. The CIP-113 `event_triggered_assets` bond remains a
+stretch-tier alternative and is not required by the shipped flow.
 
 Pinned versions (exact): `@contracts-library/meshjs@0.1.0`,
 `@meshsdk/core@1.9.1`, `@meshsdk/core-cst@1.9.1`, Aiken v1.1.24.
@@ -56,18 +62,51 @@ Prerequisites: Node 24, `just`, Aiken 1.1.24, Yaci DevKit.
 
 ```bash
 cardano-init doctor        # dependency check
-just build                 # Aiken blueprint + off-chain build
-just test                  # on-chain + off-chain tests (+ devnet integration)
+just build                 # Aiken blueprint + off-chain + frontend build
+just test                  # on-chain (17) + off-chain (17) + web typecheck + devnet integration
 
 just -f devnet/Justfile dev   # persistent local devnet (writes ../.env seam)
-cd off-chain
-npx tsx src/vestflow-demo.ts  # core loop: lock -> partial claim -> full claim
+just -f off-chain/Justfile demo-day2   # full e2e: treasury -> vesting -> milestone -> recovery
+just frontend              # web UI on http://localhost:5173
 ```
 
-The demo locks 100 tADA over a compressed window (`VEST_SECONDS`, default
-180), claims ~50% mid-window (the continuation UTxO keeps the unvested
-remainder locked), then claims in full after the end time. Every step asserts
-balances/UTxOs from the indexer.
+The day-1 demo (`off-chain/src/vestflow-demo.ts`) locks 100 tADA over a
+compressed window (`VEST_SECONDS`, default 180), claims ~50% mid-window
+(the continuation UTxO keeps the unvested remainder locked), then claims
+in full after the end time. The day-2 e2e (`vestflow-day2.ts`) runs the
+whole product: settings 2-of-3 launch, treasury mint with a 150 tADA
+spending limit, 500 tADA deposit, a 100 tADA two-signature Spend funding
+the vesting lock, partial/full claims, milestone escrow release and
+reclaim, recovery cancel — plus four rejection proofs (early milestone
+release, over-limit spend, under-threshold spend, early cancel). It
+writes `deployments/devnet-day2.json` and the frontend's runtime state
+(`web/public/deployments.json`, `web/public/demo-wallets.json` — local
+devnet throwaways, gitignored).
+
+### Frontend
+
+`just frontend` serves the MeshJS web app: dashboard with live vested
+bars and the payout schedule, vault creation (optionally treasury-funded:
+Spend → Lock in one flow), claims and recovery, the treasury panel
+(balance, spending-limit meter, member-signature selection, an
+over-limit spend demo that surfaces the script rejection), and milestone
+escrows with release/reclaim. Demo mode signs with headless devnet role
+wallets (Locker / Beneficiary / MemberB / MemberC) because CIP-30
+extensions cannot see a local devnet. For preprod, copy
+`web/.env.example` to `web/.env.local` and set `VITE_NETWORK=preprod`
+(Blockfrost project id optional — the public Koios API is the fallback).
+
+### Preprod deployment
+
+`just -f off-chain/Justfile deploy-preprod` lands the same composition on
+Cardano preprod and writes `deployments/preprod.json` (script addresses,
+policy IDs, transaction hashes). Provider: Blockfrost when
+`BLOCKFROST_PROJECT_ID` is set, otherwise the public Koios preprod API
+(a Demeter Flexible Blockfrost-compatible key drops into the same slot).
+Wallets are throwaway mnemonics in `off-chain/.env.local` (gitignored);
+fund the printed locker address from the
+[official testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/)
+(preprod, ≥250 tADA) and re-run.
 
 > Devnet note: on machines where the yaci-cli admin faucet (`:10000`) is
 > unavailable, the harness funds wallets from a genesis UTxO via
@@ -81,20 +120,68 @@ balances/UTxOs from the indexer.
   ContractsLibrary, vesting core loop proven on Yaci devnet
   (lock `ae23998a…`, partial claim `f6e64954…` with 50 ADA continuation,
   full claim `a4306ca7…` with no continuation).
-- 🔜 Day 2: frontend (vaults, create, claim, milestones).
-- 🔜 Day 3: treasury + spending-limit security beats, recovery.
-- 🔜 Day 4: polish, cold-start rehearsal, submit.
+- ✅ Day 2 (11 Dec): `milestone_escrow` validator + 12 Aiken tests
+  (`aiken check` 17/17), treasury composition (settings 2-of-3 +
+  smart wallet + spending limit), full devnet e2e green with rejection
+  evidence (`deployments/devnet-day2.json`), MeshJS frontend
+  (dashboard, create vault, claim, treasury, milestones), preprod
+  deployment (see below).
+- 🔜 Day 3: cold-start rehearsal, demo recording, polish.
+- 🔜 Day 4: submit (target 13 Dec 18:00 WIB; deadline 14 Dec 01:00 WIB).
+
+## Deployments
+
+Script addresses and policy IDs are recorded per network in
+`deployments/` (`devnet-day2.json`, `preprod.json`) with every
+transaction hash. The vesting and milestone script hashes are
+network-independent (same scripts, testnet addresses on both):
+
+| Script | Hash |
+|---|---|
+| `linear_vesting` | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
+| `milestone_escrow` | `edadb45cb372ae701089419a5c1532ba1feee95f663040fe8c66ceb2` |
+
+Preprod (11 Dec 2026; full record in `deployments/preprod.json`):
+
+| Contract | Script address | Policy ID / script hash |
+|----------|----------------|-------------------------|
+| `linear_vesting` | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
+| `milestone_escrow` | `addr_test1wrk6mdzukde2uuqs39qe5hq4x2aplmhftanrqs8733nvavsma7ma7` | `edadb45cb372ae701089419a5c1532ba1feee95f663040fe8c66ceb2` |
+| settings (treasury config) | `addr_test1wpeqrw5m2mjkkda9guaftsuz5secvfmru0h69cku5szp94ge6ug09` | `7201ba9b56e56b37a5473a95c382a433862763e3efa2e2dca40412d5` |
+| smart wallet (treasury) | `addr_test1wr5pkwztqagpsjmmayssclgcpmfp0gz625kaaq6sj2thnhcmsj5a8` | `e81b384b0750184b7be9210c7d180ed217a05a552dde8350929779df` |
+| lovelace spending limit | — (withdrawal script) | `2784b48469b2f089937542d4a8dcf5ea9cd392e8b3eb81376422ff53` |
+
+Treasury: 2-of-3 multisig, 50 tADA spending limit. The preprod run
+exercised the same flow as the devnet demo (settings launch, treasury
+mint/deposit/spend, vesting lock with partial + full claim, milestone
+release and reclaim, recovery cancel) and proved both script
+rejections on-chain (early milestone release, over-limit spend).
+Key transactions (verify at
+`https://preprod.cardanoscan.io/transaction/<hash>`):
+
+- Settings launch: `319a444d72996fe4578c5b9b0fc3bec4eca496f8985dcf3fa653858a500ba378`
+- Treasury mint: `911c0dd20641140008f3f4763b61387227e2811ff5d8f41e9332264b4700e613`
+- Treasury spend (2-of-3): `fbdfc9da53c27b2617b1b931ed5cff4505590ca676287fbdea7e318fd3b72169`
+- Vesting lock: `d7e8014650582a53fe09a1a55b0c06c759aaa401890b6449983699d3a0d7fc0c`
+- Partial claim: `90ddcd5ef41b01ca7b2ed8c3d2bbd8211af8da5f2cfd0e625f93788ab180073f`
+- Milestone release: `2e9d1abcff0af173c26ce943e3dd2879c9a11308f87e46041e87eee8af542c95`
+- Full claim: `abe6756725a090aa0f1a0a677a98fe25cd043b64f78a5321ab235cb4b625c04e`
+- Recovery cancel: `b15e0ed7987ef3322ec9bd8b17ae69cdf18eb034e444ed503e85699b07af8a23`
+- Milestone reclaim: `90091f1834412887af80814721aa1816a22125adb6986dff625867771beed77f`
 
 ## Security notes
 
-- VestFlow ships **no custom validators in v1** — all on-chain rules are the
-  ContractsLibrary validators (vesting invariants I1–I7; smart-wallet M-of-N
-  floor + delegated scripts).
+- On-chain rules come from the ContractsLibrary validators (vesting
+  invariants I1–I7; smart-wallet M-of-N floor + delegated scripts) plus
+  VestFlow's own `milestone_escrow` (locker attestation, unlock/reclaim
+  time gates, full-payment accounting — see `spec/milestone-escrow.md`).
 - Locks are only ever built through `buildLockTx` (the on-chain lock is not
   validated, so the builder's schedule/bundle checks are the guardrail).
-- Over-limit treasury spends and early cancels are rejected on-chain; the UI
-  surfaces validator rejections verbatim as security evidence.
-- Demo runs on a local devnet with test funds only. No mainnet funds.
+- Over-limit treasury spends, under-threshold spends, early milestone
+  releases and early cancels are rejected; the UI surfaces validator
+  rejections verbatim as security evidence.
+- Test funds only (local devnet + preprod). No mainnet funds, no real
+  keys in the repo: demo/preprod mnemonics live in gitignored files.
 
 ## Open-source components
 
