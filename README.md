@@ -63,12 +63,19 @@ Prerequisites: Node 24, `just`, Aiken 1.1.24, Yaci DevKit.
 ```bash
 cardano-init doctor        # dependency check
 just build                 # Aiken blueprint + off-chain + frontend build
-just test                  # on-chain (17) + off-chain (17) + web typecheck + devnet integration
+just test                  # on-chain (17) + off-chain (18) + web typecheck + devnet integration + full e2e
 
 just -f devnet/Justfile dev   # persistent local devnet (writes ../.env seam)
 just -f off-chain/Justfile demo-day2   # full e2e: treasury -> vesting -> milestone -> recovery
 just frontend              # web UI on http://localhost:5173
 ```
+
+If `yaci-devkit up` refuses to start because its port check misreports
+free ports as busy (seen on some VMs), `just test` automatically falls
+back to starting the same devnet components manually
+(`devnet/scripts/manual-devnet.sh` + `devnet/scripts/admin-shim.mjs`);
+you can also run that fallback directly for a persistent devnet:
+`sh devnet/scripts/manual-devnet.sh start`.
 
 The day-1 demo (`off-chain/src/vestflow-demo.ts`) locks 100 tADA over a
 compressed window (`VEST_SECONDS`, default 180), claims ~50% mid-window

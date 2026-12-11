@@ -30,3 +30,10 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+devnet/.store-run/
+devnet/.manual-devnet.pids
+devnet/.manual-devnet.log
+.manual-devnet.pids
+devnet/.yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history

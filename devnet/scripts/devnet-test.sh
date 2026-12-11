@@ -102,6 +102,7 @@ teardown() {
   fi
   echo "Tearing down the ephemeral devnet ..."
   stop_devnet
+  sh scripts/manual-devnet.sh stop 2>/dev/null || true
   exit "$status"
 }
 trap teardown EXIT
@@ -122,7 +123,9 @@ else
 fi
 DEVNET_PID=$!
 
-echo "Waiting for the devnet node, indexer and faucet (up to 150s) ..."
+# Readiness: indexer serving a forging chain + faucet able to submit.
+# $1 = deadline in milliseconds.
+readiness() {
 node -e "
 const url = '${API_URL}blocks/latest';
 const adminUrl = 'http://localhost:10000/local-cluster/api/admin/devnet/tip';
@@ -130,7 +133,7 @@ const faucetUrl = 'http://localhost:10000/local-cluster/api/addresses/topup';
 // An enterprise address with an all-zero key hash. Nobody can spend from it,
 // so the probe's ADA never shows up in a test wallet.
 const probeAddress = 'addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t';
-const deadline = Date.now() + 150000;
+const deadline = Date.now() + $1;
 let firstHeight;
 let chainReady = false;
 let lastFaucet = 'no response';
@@ -162,7 +165,7 @@ const probe = async () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address: probeAddress, adaAmount: 2 }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(60000),
       });
       if (res.ok) process.exit(0);
       lastFaucet = 'HTTP ' + res.status + ' ' + (await res.text());
@@ -179,11 +182,33 @@ const probe = async () => {
   setTimeout(probe, 3000);
 };
 probe();
-" || { echo "✗ Devnet did not become ready."; exit 1; }
+"
+}
+
+echo "Waiting for the devnet node, indexer and faucet (up to 60s) ..."
+if ! readiness 60000; then
+  # yaci-cli's port check misreports free ports as busy on some machines
+  # and `up` refuses to start. Fall back to starting the same components
+  # manually (scripts/manual-devnet.sh) and probe again.
+  echo "• yaci-devkit did not come up — falling back to the manual devnet ..."
+  stop_devnet
+  DEVNET_PID=""
+  sh scripts/manual-devnet.sh start
+  echo "Waiting for the manual devnet (up to 240s) ..."
+  readiness 240000 || { echo "✗ Devnet did not become ready."; exit 1; }
+fi
 
 # Devnet is up. Point the test at it explicitly (overrides ../.env) and run the
 # standalone smoke test.
 INDEXER_URL="$API_URL" node integration.test.mjs
+
+# Full VestFlow end-to-end against this devnet: treasury, vesting,
+# milestone escrow, script rejections, recovery (off-chain demo-day2).
+if [ -f "../off-chain/Justfile" ]; then
+  echo "Running VestFlow end-to-end (demo-day2) against the devnet ..."
+  INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
+    just -f "../off-chain/Justfile" demo-day2
+fi
 
 # Run any off-chain or fullstack component's suite against this devnet too. Its
 # integration tests pick up INDEXER_URL and self-skip when no devnet is set.
