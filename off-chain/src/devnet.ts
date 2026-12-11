@@ -362,11 +362,28 @@ export async function fundedAccount(
   provider: YaciProvider,
   adaTopups: number[] = [10_000, 10_000],
 ): Promise<Account> {
+  return fundedAccountFromMnemonic(
+    provider,
+    MeshWallet.brew() as string[],
+    adaTopups,
+  );
+}
+
+/**
+ * Funded account from a known mnemonic. The day-2 demo persists its
+ * role mnemonics (local devnet throwaways, gitignored) so the web
+ * frontend can act as the same Locker/Beneficiary/Member wallets.
+ */
+export async function fundedAccountFromMnemonic(
+  provider: YaciProvider,
+  words: string[],
+  adaTopups: number[] = [10_000, 10_000],
+): Promise<Account> {
   const wallet = new MeshWallet({
     networkId: 0,
     fetcher: provider,
     submitter: provider,
-    key: { type: "mnemonic", words: MeshWallet.brew() as string[] },
+    key: { type: "mnemonic", words },
   });
   await wallet.init();
   const address = await wallet.getChangeAddress();

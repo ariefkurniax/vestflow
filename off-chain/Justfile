@@ -27,6 +27,19 @@ test: _install
 dev: _install
     npm run start
 
+# Day-2 end-to-end: treasury (2-of-3 + spending limit) -> vesting ->
+# milestone escrow -> recovery, with rejection evidence. Needs the
+# persistent devnet (`just -f ../devnet/Justfile dev` or the manual
+# recipe). Writes ../deployments/devnet-day2.json + ../web/public state.
+demo-day2: _install
+    npx tsx src/vestflow-day2.ts
+
+# Preprod deployment run (settings + treasury + vesting + milestone on
+# Cardano preprod). Needs a funded throwaway wallet: see
+# src/preprod-deploy.ts header. Writes ../deployments/preprod.json.
+deploy-preprod: _install
+    npx tsx src/preprod-deploy.ts
+
 # Create a gift card: mint a token and lock <lovelace> at the script address.
 # Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
 # to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see

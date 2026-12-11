@@ -8,6 +8,9 @@
 // worked example; VestFlow's judged logic is the ContractsLibrary
 // composition in this package).
 export * from "./devnet.js";
+export * from "./vestflow-core.js";
+export * from "./milestone-escrow.js";
+export * from "./treasury.js";
 
 /** Minimal CIP-57 blueprint shape carried by blueprint.generated.ts. */
 export interface Blueprint {

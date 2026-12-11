@@ -22,4 +22,9 @@ against: if the code and the spec disagree, one of them is wrong.
 ## Documents
 
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project (kept as the scaffold's worked example).
+- [`milestone-escrow.md`](milestone-escrow.md): VestFlow's own
+  `milestone_escrow` validator — locker-attested milestone bonus releases.
+  VestFlow's vesting vaults and multisig treasury compose ContractsLibrary
+  validators (`linear_vesting`, `smart_wallet`, `settings`); see the
+  repository README for the composition map.
