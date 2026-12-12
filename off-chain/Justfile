@@ -53,3 +53,14 @@ redeem txhash: _install
 
 clean:
     @rm -rf node_modules dist
+
+# Prepare the web frontend for preprod: recover/record treasury
+# seedUtxo, write web/public runtime state from deployments/preprod.json
+# + .env.local role wallets, smoke-check live preprod state.
+# Add --proof (just -f off-chain/Justfile web-preprod-proof) to also
+# lock a fresh 6 tADA vault and partial/full-claim it on preprod.
+web-preprod: _install
+    npx tsx src/web-preprod.ts
+
+web-preprod-proof: _install
+    npx tsx src/web-preprod.ts --proof

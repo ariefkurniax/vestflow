@@ -27,7 +27,11 @@
       "53c866fe79894d1473f903bfe131edcded6b648640c0472c7bfd4577"
     ],
     "admin": "6384c2e4c7bd8bc8aa9930b17874cff75e360073b2b74fbe9df9e370",
-    "limitBoundLovelace": "50000000"
+    "limitBoundLovelace": "50000000",
+    "seedUtxo": {
+      "txHash": "319a444d72996fe4578c5b9b0fc3bec4eca496f8985dcf3fa653858a500ba378",
+      "outputIndex": 1
+    }
   },
   "roles": {
     "locker": "addr_test1qp3cfshyc77chj92nyctz7r5elm4udsqwwetwna7nhu7xuqjnrdrzp5s0qdcsljd3xdttpw6jv2ddxdmyfk3vg60sydsn7fvku",
@@ -51,11 +55,14 @@
     "vestingFullClaim": "abe6756725a090aa0f1a0a677a98fe25cd043b64f78a5321ab235cb4b625c04e",
     "recoveryCancel": "b15e0ed7987ef3322ec9bd8b17ae69cdf18eb034e444ed503e85699b07af8a23",
     "milestoneReclaim": "90091f1834412887af80814721aa1816a22125adb6986dff625867771beed77f",
-    "treasuryDeposit": "b7cedb29bfb687331175b775eafb8b8c0a8b6ef9cc32a743c41504daa14381e0"
+    "treasuryDeposit": "b7cedb29bfb687331175b775eafb8b8c0a8b6ef9cc32a743c41504daa14381e0",
+    "day3VaultLock": "13dfe659e95cad4d0122b0290ef9ee9d89691097bb393b7da2ac37d5f12f180b",
+    "day3PartialClaim": "75af7862cd1968d341b429c20caba07af538bb54926b9f80c251db1a1f83ee5e",
+    "day3FullClaim": "4853b596156ae99ccc238534bacdc1da4e1cc34fba83a6ab66cd7fedfa2b49f7"
   },
   "rejections": {
-    "earlyMilestoneRelease": "Evaluate redeemers failed (Ogmios 3010: script terminated with error) \u2014 milestone_escrow rejected release before unlock_time",
-    "overLimitSpend": "Evaluate redeemers failed (Ogmios 3010) \u2014 lovelace_spending_limit rejected 60 tADA outflow against 50 tADA bound"
+    "earlyMilestoneRelease": "Evaluate redeemers failed (Ogmios 3010: script terminated with error) — milestone_escrow rejected release before unlock_time",
+    "overLimitSpend": "Evaluate redeemers failed (Ogmios 3010) — lovelace_spending_limit rejected 60 tADA outflow against 50 tADA bound"
   },
   "explorer": "https://preprod.cardanoscan.io/transaction/"
 }

@@ -22,6 +22,10 @@ LOG=".manual-devnet.log"
 STORE_RUN=".store-run"
 
 start() {
+  # yaci-devkit's wrapper mkdirs $HOME/.yaci-cli non-recursively and
+  # dies when the parent is a dangling symlink / missing (cold start
+  # on a fresh VM); make sure the home exists first.
+  mkdir -p "$YACI_HOME" 2>/dev/null || true
   if [ ! -f "$CLUSTER/cluster-info.json" ]; then
     echo "Creating devnet cluster (yaci-devkit create-node) ..."
     timeout 240 yaci-devkit create-node -o </dev/null >>"$LOG" 2>&1 || true

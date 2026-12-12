@@ -235,10 +235,54 @@ function fetchCostModels(): Promise<[number[], number[], number[]]> {
 
 export type AnyProvider = YaciProvider | BlockfrostProvider | KoiosProvider;
 
+const KOIOS_PREPROD = "https://preprod.koios.rest/api/v1";
+
+let koiosCostModels: Promise<[number[], number[], number[]]> | null = null;
+function fetchKoiosCostModels(): Promise<[number[], number[], number[]]> {
+  koiosCostModels ??= (async () => {
+    const tipRes = await fetch(`${KOIOS_PREPROD}/tip`);
+    if (!tipRes.ok) throw new Error(`koios tip: HTTP ${tipRes.status}`);
+    const tip = (await tipRes.json()) as Array<{ epoch_no: number }>;
+    const res = await fetch(`${KOIOS_PREPROD}/epoch_params?epoch_no=eq.${tip[0].epoch_no}`);
+    if (!res.ok) throw new Error(`koios epoch_params: HTTP ${res.status}`);
+    const rows = (await res.json()) as Array<{
+      cost_models: { PlutusV1: number[]; PlutusV2: number[]; PlutusV3: number[] };
+    }>;
+    const cm = rows[0].cost_models;
+    return [cm.PlutusV1, cm.PlutusV2, cm.PlutusV3];
+  })();
+  return koiosCostModels;
+}
+
 export function makeProvider(): AnyProvider {
   if (NETWORK === "preprod") {
     const key = import.meta.env.VITE_BLOCKFROST_PROJECT_ID as string | undefined;
-    return key ? new BlockfrostProvider(key) : new KoiosProvider("preprod");
+    if (key) return new BlockfrostProvider(key);
+    // Koios fallback needs the same patches the off-chain harness
+    // proved on preprod: Mesh's KoiosProvider has no fetchCostModels
+    // and its default cost models do not match preprod's live ones
+    // (the ledger rejects script txs with
+    // ScriptIntegrityHashMismatch), and evaluated budgets need +30%
+    // padding because the builder finalises fee/change afterwards.
+    const provider = new KoiosProvider("preprod");
+    const patch = provider as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const origEvaluate = provider.evaluateTx.bind(provider);
+    patch.evaluateTx = async (...args: unknown[]) => {
+      const results = (await origEvaluate(
+        args[0] as string,
+        args[1] as never,
+        args[2] as never,
+      )) as Array<{ tag: string; index: number; budget: { mem: number; steps: number } }>;
+      return results.map((r) => ({
+        ...r,
+        budget: {
+          mem: Math.ceil(r.budget.mem * 1.3) + 5_000,
+          steps: Math.ceil(r.budget.steps * 1.3) + 500_000,
+        },
+      }));
+    };
+    patch.fetchCostModels = fetchKoiosCostModels;
+    return provider;
   }
   const provider = new YaciProvider(STORE_URL, "http://localhost:10000");
   const patch = provider as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
@@ -283,8 +327,15 @@ export async function chainTip(provider: AnyProvider): Promise<{ slot: number; t
     const b = (await res.json()) as { slot: number; time: number };
     return { slot: b.slot, time: b.time };
   }
-  const tip = await (provider as BlockfrostProvider).fetchLatestBlock();
-  return { slot: Number(tip.slot), time: Number(tip.time) };
+  if (provider instanceof BlockfrostProvider) {
+    const tip = await provider.fetchLatestBlock();
+    return { slot: Number(tip.slot), time: Number(tip.time) };
+  }
+  // Mesh's KoiosProvider has no fetchLatestBlock; read the tip directly.
+  const res = await fetch(`${KOIOS_PREPROD}/tip`);
+  if (!res.ok) throw new Error(`koios tip failed: ${res.status}`);
+  const tip = (await res.json()) as Array<{ abs_slot: number; block_time: number }>;
+  return { slot: tip[0].abs_slot, time: tip[0].block_time };
 }
 
 export async function slotConfigFor(provider: AnyProvider): Promise<SlotConfig> {
@@ -359,7 +410,10 @@ async function signSubmitMulti(signers: RoleWallet[], tx: string): Promise<strin
 
 // --- Vaults ---
 
-export async function listVaults(provider: AnyProvider): Promise<VaultView[]> {
+export async function listVaults(
+  provider: AnyProvider,
+  ownKeyHashes?: ReadonlySet<string>,
+): Promise<VaultView[]> {
   const addr = vestingScriptAddress(NETWORK_ID);
   const utxos = await provider.fetchAddressUTxOs(addr);
   const nowMs = (await chainTip(provider)).time * 1000;
@@ -368,6 +422,16 @@ export async function listVaults(provider: AnyProvider): Promise<VaultView[]> {
     if (!utxo.output.plutusData) continue;
     try {
       const datum = decodeVestingDatum(String(utxo.output.plutusData));
+      // On a shared network (preprod) the script address holds other
+      // teams' vaults too; the dashboard only shows vaults where one
+      // of our role wallets is locker or beneficiary.
+      if (
+        ownKeyHashes &&
+        !ownKeyHashes.has(datum.locker.hash) &&
+        !ownKeyHashes.has(datum.beneficiary.hash)
+      ) {
+        continue;
+      }
       const total = datum.vesting[0]?.total ?? 0n;
       const vestedNow = vestedQuantity(total, datum.startTime, datum.endTime, nowMs);
       const remainder = requiredRemainder(datum, nowMs)[0]?.total ?? 0n;
@@ -484,7 +548,10 @@ export async function milestoneAddress(): Promise<string> {
   return resolvePlutusScriptAddress(await milestoneScript(), NETWORK_ID);
 }
 
-export async function listEscrows(provider: AnyProvider): Promise<EscrowView[]> {
+export async function listEscrows(
+  provider: AnyProvider,
+  ownKeyHashes?: ReadonlySet<string>,
+): Promise<EscrowView[]> {
   const addr = await milestoneAddress();
   const utxos = await provider.fetchAddressUTxOs(addr);
   const nowMs = (await chainTip(provider)).time * 1000;
@@ -493,6 +560,9 @@ export async function listEscrows(provider: AnyProvider): Promise<EscrowView[]> 
     if (!utxo.output.plutusData) continue;
     try {
       const datum = decodeMilestoneDatum(String(utxo.output.plutusData));
+      if (ownKeyHashes && !ownKeyHashes.has(datum.locker) && !ownKeyHashes.has(datum.beneficiary)) {
+        continue;
+      }
       views.push({
         utxo,
         datum,

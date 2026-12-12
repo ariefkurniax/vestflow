@@ -37,3 +37,7 @@ devnet/.manual-devnet.log
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+
+# Devnet run leftovers
+logs/
+yaci-cli.history

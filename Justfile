@@ -49,6 +49,16 @@ test-web:
 frontend:
     @just -f web/Justfile dev
 
+# Run the VestFlow frontend against Cardano preprod (one command):
+# prepares web/public state from deployments/preprod.json + the
+# throwaway role wallets in off-chain/.env.local, smoke-checks the
+# live preprod treasury/settings/vault state, then serves the UI on
+# http://localhost:5173 (Koios public API; set
+# VITE_BLOCKFROST_PROJECT_ID to use Blockfrost instead).
+frontend-preprod:
+    @just -f off-chain/Justfile web-preprod
+    VITE_NETWORK=preprod just -f web/Justfile dev
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-web
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

@@ -71,10 +71,11 @@ export default function App() {
   const beneficiary = role("beneficiary");
 
   const refresh = useCallback(async () => {
+    const own = new Set(roles.map((r) => r.keyHash));
     const [t, v, e] = await Promise.all([
       chainTip(provider),
-      listVaults(provider),
-      listEscrows(provider),
+      listVaults(provider, own),
+      listEscrows(provider, own),
     ]);
     setTip(t);
     setVaults(v);

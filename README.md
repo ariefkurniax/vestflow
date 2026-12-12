@@ -67,7 +67,8 @@ just test                  # on-chain (17) + off-chain (18) + web typecheck + de
 
 just -f devnet/Justfile dev   # persistent local devnet (writes ../.env seam)
 just -f off-chain/Justfile demo-day2   # full e2e: treasury -> vesting -> milestone -> recovery
-just frontend              # web UI on http://localhost:5173
+just frontend              # web UI on http://localhost:5173 (local devnet)
+just frontend-preprod      # web UI on http://localhost:5173 (Cardano preprod)
 ```
 
 If `yaci-devkit up` refuses to start because its port check misreports
@@ -97,11 +98,22 @@ bars and the payout schedule, vault creation (optionally treasury-funded:
 Spend → Lock in one flow), claims and recovery, the treasury panel
 (balance, spending-limit meter, member-signature selection, an
 over-limit spend demo that surfaces the script rejection), and milestone
-escrows with release/reclaim. Demo mode signs with headless devnet role
+escrows with release/reclaim. Demo mode signs with headless role
 wallets (Locker / Beneficiary / MemberB / MemberC) because CIP-30
-extensions cannot see a local devnet. For preprod, copy
-`web/.env.example` to `web/.env.local` and set `VITE_NETWORK=preprod`
-(Blockfrost project id optional — the public Koios API is the fallback).
+extensions cannot see a local devnet. For preprod, one command does
+everything: `just frontend-preprod` prepares the web runtime state
+from `deployments/preprod.json` + the throwaway role wallets in
+`off-chain/.env.local`, smoke-checks the live preprod
+treasury/settings/vault state, then serves the UI with
+`VITE_NETWORK=preprod` (Blockfrost project id optional via
+`VITE_BLOCKFROST_PROJECT_ID` — the public Koios API is the fallback,
+with live cost models fetched from Koios `epoch_params` so script
+transactions evaluate against preprod's real parameters). On
+preprod the dashboard filters the shared script addresses to vaults
+and escrows where a role wallet is locker or beneficiary. To prove
+the preprod path end-to-end with a fresh vault (lock 6 tADA,
+partial claim, full claim), run
+`just -f off-chain/Justfile web-preprod-proof`.
 
 ### Preprod deployment
 
@@ -133,8 +145,14 @@ fund the printed locker address from the
   evidence (`deployments/devnet-day2.json`), MeshJS frontend
   (dashboard, create vault, claim, treasury, milestones), preprod
   deployment (see below).
-- 🔜 Day 3: cold-start rehearsal, demo recording, polish.
-- 🔜 Day 4: submit (target 13 Dec 18:00 WIB; deadline 14 Dec 01:00 WIB).
+- ✅ Day 3 (12 Dec): frontend genuinely runs against preprod —
+  `just frontend-preprod` (state preparation + live smoke-check +
+  UI), Koios fallback fixed (live cost models, tip, budget
+  padding), dashboard filters shared script addresses to own
+  vaults/escrows, fresh preprod vault lock/partial/full claim
+  through the frontend's builder paths (txs below).
+- 🔜 Day 4: freeze + submit (target 13 Dec 18:00 WIB; deadline
+  14 Dec 01:00 WIB).
 
 ## Deployments
 
@@ -175,6 +193,10 @@ Key transactions (verify at
 - Full claim: `abe6756725a090aa0f1a0a677a98fe25cd043b64f78a5321ab235cb4b625c04e`
 - Recovery cancel: `b15e0ed7987ef3322ec9bd8b17ae69cdf18eb034e444ed503e85699b07af8a23`
 - Milestone reclaim: `90091f1834412887af80814721aa1816a22125adb6986dff625867771beed77f`
+- Day-3 fresh vault (12 Dec, 6 tADA / 240s, frontend builder paths):
+  lock `13dfe659e95cad4d0122b0290ef9ee9d89691097bb393b7da2ac37d5f12f180b`,
+  partial claim `75af7862cd1968d341b429c20caba07af538bb54926b9f80c251db1a1f83ee5e`,
+  full claim `4853b596156ae99ccc238534bacdc1da4e1cc34fba83a6ab66cd7fedfa2b49f7`
 
 ## Security notes
 
